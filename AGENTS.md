@@ -56,6 +56,9 @@ pip install -e "./python[dev]" && pytest python/tests
 # firmware (needs Pico SDK 2.x)
 cmake -S firmware -B firmware/build -G Ninja && cmake --build firmware/build
 
-# function generator firmware (STM32G431, flash with ST-Link)
+# function generator firmware (STM32G431)
 cmake -S firmware/stm32g431 -B firmware/build-g431 -G Ninja && cmake --build firmware/build-g431
+# update over USB: reboot into the ST DFU bootloader, flash (only alt 0 = internal flash,
+# never option bytes or OTP), and the board comes back by itself
+ecustim --dev afg bootloader && dfu-util -a 0 -s 0x08000000:leave -D firmware/build-g431/ecustim_afg.bin
 ```

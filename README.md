@@ -227,8 +227,20 @@ cmake --build firmware/build                   # → firmware/build/ecustim.uf2
 ```bash
 cmake -S firmware/stm32g431 -B firmware/build-g431 -G Ninja
 cmake --build firmware/build-g431
-st-flash --reset write firmware/build-g431/ecustim_afg.bin 0x08000000   # ST-Link
+st-flash --reset write firmware/build-g431/ecustim_afg.bin 0x08000000   # first time, with an ST-Link
 ```
+
+**Firmware updates over USB, no buttons and no programmer.** `ecustim bootloader` switches the outputs off and reboots the board into its built-in USB bootloader:
+
+```bash
+ecustim --dev afg bootloader                                               # STM32G431 -> ST DFU
+dfu-util -a 0 -s 0x08000000:leave -D firmware/build-g431/ecustim_afg.bin   # comes back by itself
+
+ecustim --dev stim bootloader                                              # RP2040 -> BOOTSEL
+picotool load -x firmware/build/ecustim.uf2                                # or copy the .uf2 to RPI-RP2
+```
+
+First flash without an ST-Link: hold **BOOT0**, press and release **RESET**, release **BOOT0**, then run the same `dfu-util` command. The `dfu-util` message `Error during download get_status` after `File downloaded successfully` is normal: the board resets while it answers.
 
 **Tests** (no hardware needed):
 

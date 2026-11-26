@@ -64,9 +64,26 @@ static void send_line(const char *s)
 
 void hw_boot_check(void);
 
+/* The ST bootloader starts the application by jumping to it after a DFU
+ * download, leaving clocks and USB configured. One software reset gives
+ * every peripheral its reset state; the RAM flag stops it from looping. */
+#define CLEAN_MAGIC 0xC1EA57A7u
+__attribute__((section(".noinit"))) static volatile uint32_t s_clean_start;
+
+static void ensure_clean_start(void)
+{
+    if (s_clean_start == CLEAN_MAGIC) {
+        s_clean_start = 0;
+        return;
+    }
+    s_clean_start = CLEAN_MAGIC;
+    NVIC_SystemReset();
+}
+
 int main(void)
 {
-    hw_boot_check();    /* SYST:BOOT -> reset -> jump to the ST DFU bootloader */
+    hw_boot_check();      /* SYST:BOOT -> reset -> jump to the ST DFU bootloader */
+    ensure_clean_start(); /* after a bootloader jump: reset once */
     clock_init();
     SysTick_Config(SystemCoreClock / 1000u);
 

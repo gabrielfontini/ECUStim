@@ -16,6 +16,15 @@ static bool hse_start(void)
 
 bool clock_init(void)
 {
+    /* Never assume reset state: run from HSI16 before touching the PLL
+     * (a bootloader may have left the PLL running as the system clock). */
+    RCC->CR |= RCC_CR_HSION;
+    while (!(RCC->CR & RCC_CR_HSIRDY)) {
+    }
+    RCC->CFGR = (RCC->CFGR & ~RCC_CFGR_SW) | RCC_CFGR_SW_HSI;
+    while ((RCC->CFGR & RCC_CFGR_SWS) != RCC_CFGR_SWS_HSI) {
+    }
+
     /* Range 1 boost mode is required above 150 MHz */
     RCC->APB1ENR1 |= RCC_APB1ENR1_PWREN;
     (void)RCC->APB1ENR1;
