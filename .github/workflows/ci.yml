@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  native:
+    name: Core tests + simulator + Python
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build core (with sanitizers)
+        run: |
+          cmake -S firmware/native -B firmware/build-native \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"
+          cmake --build firmware/build-native
+
+      - name: C unit tests
+        run: ctest --test-dir firmware/build-native --output-on-failure
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Python tests (against the simulator)
+        run: |
+          pip install -e "./python[dev]"
+          pytest -v python/tests
+
+  firmware:
+    name: RP2040 firmware
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install toolchain
+        run: sudo apt-get update && sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi ninja-build libusb-1.0-0-dev pkg-config
+
+      - name: Get Pico SDK
+        uses: actions/checkout@v4
+        with:
+          repository: raspberrypi/pico-sdk
+          ref: 2.2.0
+          path: pico-sdk
+          submodules: true
+
+      - name: Build
+        run: |
+          cmake -S firmware -B firmware/build -G Ninja -DPICO_SDK_PATH=$GITHUB_WORKSPACE/pico-sdk
+          cmake --build firmware/build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ecustim-firmware
+          path: |
+            firmware/build/ecustim.uf2
+            firmware/build/ecustim.elf
+
+  firmware-g431:
+    name: STM32G431 function generator firmware
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install toolchain
+        run: sudo apt-get update && sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi ninja-build
+
+      - name: Build (fetches CMSIS + TinyUSB)
+        run: |
+          cmake -S firmware/stm32g431 -B firmware/build-g431 -G Ninja
+          cmake --build firmware/build-g431
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ecustim-afg-firmware
+          path: |
+            firmware/build-g431/ecustim_afg.bin
+            firmware/build-g431/ecustim_afg.elf
