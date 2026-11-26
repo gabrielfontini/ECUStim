@@ -1,0 +1,20 @@
+;
+; ECUStim - crank/cam trigger-wheel output.
+;
+; Every 32-bit word from the TX FIFO is one segment of the wheel:
+;
+;   bits [1:0]   pin levels   (out base + 0 = crank, out base + 1 = cam)
+;   bits [31:2]  X = hold time - 3, in system clock cycles
+;
+; Time per word = 1 (out pins) + 1 (out x) + (X + 1) (jmp loop) = X + 3
+; cycles, so edges land on exact clock cycles. The words are computed by
+; trig_engine_next_word() (core/trigger.c) and pushed from the FIFO
+; interrupt. Autopull keeps the OSR fed without extra instructions.
+;
+.program trigger_wheel
+.wrap_target
+    out pins, 2         ; new pin levels
+    out x, 30           ; hold time
+hold:
+    jmp x-- hold        ; X + 1 cycles
+.wrap
